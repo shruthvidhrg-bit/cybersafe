@@ -1,0 +1,5 @@
+node_modules/
+.env
+cybersafe.db
+cybersafe.db-shm
+cybersafe.db-wal

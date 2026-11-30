@@ -1,0 +1,765 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CyberSafe | Digital Safety</title>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#f4f7fb;color:#172033;line-height:1.6}
+header{background:#101e40;color:white;padding:20px 7%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:15px}
+header h1{font-size:25px}
+nav{display:flex;gap:15px;flex-wrap:wrap}
+nav a{color:white;text-decoration:none;font-weight:bold}
+button{cursor:pointer;border:none;border-radius:8px;padding:11px 16px;font-weight:bold}
+.primary{background:#2563eb;color:white}
+.secondary{background:#e8eefc;color:#1e40af}
+.danger{background:#dc2626;color:white}
+.container{width:90%;max-width:1150px;margin:auto}
+.hero{padding:65px 20px;text-align:center;background:linear-gradient(135deg,#172554,#2563eb);color:white}
+.hero h2{font-size:38px;margin-bottom:10px}
+.hero p{max-width:700px;margin:auto}
+section{padding:40px 0}
+.section-title{text-align:center;margin-bottom:25px}
+.section-title h2{font-size:28px;color:#172554}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px}
+.card{background:white;padding:22px;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.07)}
+.card h3{margin-bottom:10px;color:#1d4ed8}
+.card p{margin-bottom:8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:15px}
+.stat{background:#eaf1ff;border-radius:12px;padding:20px;text-align:center}
+.stat h3{font-size:30px;color:#2563eb}
+.stat p{font-size:14px}
+input,textarea{width:100%;padding:12px;margin:8px 0;border:1px solid #ccd4e0;border-radius:8px;font-size:15px}
+textarea{min-height:130px;resize:vertical}
+.authbox{max-width:500px;margin:auto}
+.hidden{display:none!important}
+.result{padding:18px;border-radius:10px;margin-top:15px;background:#eaf1ff}
+.high{background:#fee2e2;color:#991b1b}
+.suspicious{background:#fef3c7;color:#92400e}
+.safe{background:#dcfce7;color:#166534}
+.quiz-question{margin-bottom:20px;padding:18px;border:1px solid #e1e6ef;border-radius:10px}
+.quiz-question label{display:block;margin:8px 0;cursor:pointer}
+.quiz-question input{width:auto;margin-right:8px}
+footer{background:#101e40;color:white;text-align:center;padding:25px}
+.small{font-size:14px;color:#667085}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th,td{padding:12px;text-align:left;border-bottom:1px solid #ddd}
+th{background:#eaf1ff}
+.table-wrap{overflow-x:auto}
+.bar-row{margin:12px 0}
+.bar-label{display:flex;justify-content:space-between}
+.bar{height:18px;border-radius:8px;background:#2563eb;margin-top:5px}
+.admin-tag{background:#facc15;color:#111;padding:4px 8px;border-radius:6px;font-size:12px}
+
+@media(max-width:700px){
+header{padding:15px}
+nav{gap:10px}
+.hero h2{font-size:30px}
+.container{width:95%}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>🛡️ CyberSafe</h1>
+
+    <nav>
+        <a href="#home">Home</a>
+        <a href="#learn">Learn</a>
+        <a href="#checker">Scam Checker</a>
+        <a href="#quiz">Quiz</a>
+        <a href="#dashboard">Dashboard</a>
+        <a href="#adminPanel" id="adminNav" class="hidden">Admin</a>
+        <a href="#help">Help</a>
+    </nav>
+
+    <div>
+        <button class="primary" id="authButton" onclick="showAuth()">Login / Signup</button>
+        <button class="secondary hidden" id="logoutButton" onclick="logout()">Logout</button>
+    </div>
+</header>
+
+<section class="hero" id="home">
+    <h2>Stay Safe in the Digital World</h2>
+    <p>Learn to identify digital scams, protect your personal information and develop safer online habits.</p>
+    <br>
+    <button class="secondary" onclick="document.getElementById('learn').scrollIntoView()">Explore Scams</button>
+    <button class="secondary" onclick="document.getElementById('checker').scrollIntoView()">Check a Message</button>
+</section>
+
+<section id="account" class="hidden">
+    <div class="container authbox">
+        <div class="card">
+            <h2 id="authTitle">Login</h2>
+
+            <div id="signupFields" class="hidden">
+                <input id="signupName" placeholder="Your name">
+            </div>
+
+            <input id="authEmail" type="email" placeholder="Email address">
+            <input id="authPassword" type="password" placeholder="Password (minimum 8 characters)">
+
+            <button class="primary" id="authSubmit" onclick="submitAuth()">Login</button>
+
+            <p id="authMessage"></p>
+
+            <p style="margin-top:15px">
+                <span id="authSwitchText">Don't have an account?</span>
+                <a href="#" onclick="switchAuth();return false" id="authSwitch">Sign up</a>
+            </p>
+
+            <button class="secondary" onclick="hideAuth()" style="margin-top:10px">Close</button>
+        </div>
+    </div>
+</section>
+
+<section id="dashboard">
+    <div class="container">
+        <div class="section-title">
+            <h2>📊 Your Dashboard</h2>
+            <p id="welcomeText">Login to see your personal progress.</p>
+        </div>
+
+        <div class="stats">
+            <div class="stat"><h3 id="quizzesTaken">0</h3><p>Quizzes Taken</p></div>
+            <div class="stat"><h3 id="bestScore">0%</h3><p>Best Score</p></div>
+            <div class="stat"><h3 id="averageScore">0%</h3><p>Average Score</p></div>
+            <div class="stat"><h3 id="scamChecks">0</h3><p>Messages Checked</p></div>
+        </div>
+
+        <br>
+
+        <div class="card">
+            <h3>Quiz History</h3>
+            <div id="quizHistory">Login to view your quiz history.</div>
+        </div>
+
+        <br>
+
+        <div class="card">
+            <h3>Scam Check History</h3>
+            <div id="scamHistory">Login to view your checking history.</div>
+        </div>
+    </div>
+</section>
+
+<!-- ADMIN PANEL -->
+<section id="adminPanel" class="hidden">
+    <div class="container">
+        <div class="section-title">
+            <h2>🛠️ Admin Panel</h2>
+            <p>Platform statistics and user activity</p>
+            <span class="admin-tag">ADMIN ACCESS</span>
+        </div>
+
+        <div class="stats">
+            <div class="stat"><h3 id="adminUsers">0</h3><p>Total Users</p></div>
+            <div class="stat"><h3 id="adminQuizzes">0</h3><p>Quiz Attempts</p></div>
+            <div class="stat"><h3 id="adminChecks">0</h3><p>Scam Checks</p></div>
+            <div class="stat"><h3 id="adminHigh">0</h3><p>High Risk</p></div>
+            <div class="stat"><h3 id="adminSuspicious">0</h3><p>Suspicious</p></div>
+            <div class="stat"><h3 id="adminAverage">0%</h3><p>Quiz Average</p></div>
+            <div class="stat"><h3 id="adminToday">0</h3><p>Users Today</p></div>
+        </div>
+
+        <br>
+
+        <div class="grid">
+            <div class="card">
+                <h3>Quiz Score Distribution</h3>
+                <div id="quizChart">Loading...</div>
+            </div>
+
+            <div class="card">
+                <h3>Scam Detection Categories</h3>
+                <div id="scamChart">Loading...</div>
+            </div>
+        </div>
+
+        <br>
+
+        <div class="card">
+            <h3>👥 Registered Users</h3>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Quizzes</th>
+                            <th>Scam Checks</th>
+                            <th>Joined</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminUserTable">
+                        <tr><td colspan="6">Loading users...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <br>
+
+        <div class="card">
+            <h3>🚨 Recent Scam Checks</h3>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>User</th>
+                            <th>Email</th>
+                            <th>Result</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminScamTable">
+                        <tr><td colspan="4">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <br>
+
+        <div class="card">
+            <h3>📋 Recent Platform Activity</h3>
+            <div id="adminActivity">Loading...</div>
+        </div>
+
+        <br>
+        <button class="primary" onclick="loadAdminPanel()">🔄 Refresh Admin Data</button>
+    </div>
+</section>
+
+<section id="learn">
+    <div class="container">
+        <div class="section-title">
+            <h2>📚 Learn About Online Scams</h2>
+            <p>Recognise common fraud techniques.</p>
+        </div>
+
+        <div class="grid">
+            <div class="card"><h3>💳 UPI Scams</h3><p>Fraudsters trick people into approving payments or sharing PINs.</p><p><b>Safety:</b> Never enter your UPI PIN to receive money.</p></div>
+            <div class="card"><h3>📧 Phishing</h3><p>Fake emails or messages attempt to steal passwords and personal details.</p><p><b>Safety:</b> Check links and sender details carefully.</p></div>
+            <div class="card"><h3>📞 Fake Calls</h3><p>Scammers pretend to be bank officers, officials or customer support.</p><p><b>Safety:</b> Never share OTPs over calls.</p></div>
+            <div class="card"><h3>🎁 Fake Offers</h3><p>Fake discounts, rewards and giveaways are used to attract victims.</p><p><b>Safety:</b> Verify offers on official websites.</p></div>
+            <div class="card"><h3>📱 Social Media Scams</h3><p>Fake profiles and hacked accounts may ask for money.</p><p><b>Safety:</b> Confirm requests directly with the person.</p></div>
+            <div class="card"><h3>🔳 QR Code Scams</h3><p>Fake QR codes can lead to fraudulent websites or payment requests.</p><p><b>Safety:</b> Verify before scanning or paying.</p></div>
+            <div class="card"><h3>📈 Investment Scams</h3><p>Fraudsters promise guaranteed profits or quick returns.</p><p><b>Safety:</b> Avoid guaranteed-return claims.</p></div>
+            <div class="card"><h3>👤 Impersonation Scams</h3><p>Fraudsters pretend to be relatives, friends or trusted officials.</p><p><b>Safety:</b> Verify identity before sending money.</p></div>
+        </div>
+    </div>
+</section>
+
+<section id="tips">
+    <div class="container">
+        <div class="section-title"><h2>🔐 Digital Safety Tips</h2></div>
+        <div class="grid">
+            <div class="card"><h3>1. Protect OTPs</h3><p>Never share OTPs with anyone.</p></div>
+            <div class="card"><h3>2. Strong Passwords</h3><p>Use unique and strong passwords.</p></div>
+            <div class="card"><h3>3. Check Links</h3><p>Don't click suspicious links.</p></div>
+            <div class="card"><h3>4. Verify People</h3><p>Confirm identities before transferring money.</p></div>
+            <div class="card"><h3>5. Secure Devices</h3><p>Update your phone and apps regularly.</p></div>
+            <div class="card"><h3>6. Avoid Public Wi-Fi Risks</h3><p>Avoid sensitive transactions on unsecured networks.</p></div>
+            <div class="card"><h3>7. Protect Personal Data</h3><p>Do not publicly share sensitive information.</p></div>
+            <div class="card"><h3>8. Report Fraud</h3><p>Report cyber fraud as soon as possible.</p></div>
+        </div>
+    </div>
+</section>
+
+<section id="checker">
+    <div class="container">
+        <div class="section-title">
+            <h2>🔎 Scam Message Checker</h2>
+            <p>Paste a suspicious message and check for warning signs.</p>
+        </div>
+
+        <div class="card">
+            <textarea id="scamMessage" placeholder="Paste a suspicious SMS, email or message here..."></textarea>
+            <button class="primary" onclick="checkScam()">Analyze Message</button>
+            <div id="scamResult"></div>
+            <p class="small">This checker uses rule-based analysis. It cannot guarantee that a message is safe or fraudulent.</p>
+        </div>
+    </div>
+</section>
+
+<section id="quiz">
+    <div class="container">
+        <div class="section-title">
+            <h2>🧠 Cyber Safety Quiz</h2>
+            <p>Test your digital safety knowledge.</p>
+        </div>
+
+        <div class="card">
+            <div id="quizQuestions"></div>
+            <button class="primary" onclick="submitQuiz()">Submit Quiz</button>
+            <div id="quizResult"></div>
+        </div>
+    </div>
+</section>
+
+<section id="help">
+    <div class="container">
+        <div class="section-title"><h2>🚨 Report Cyber Fraud</h2></div>
+        <div class="card">
+            <h3>India Cyber Crime Helpline</h3>
+            <p><b>Helpline: 1930</b></p>
+            <p>Official cybercrime reporting website:</p>
+            <p><a href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">https://cybercrime.gov.in/</a></p>
+            <p>If you suspect financial fraud, contact your bank immediately and report it as soon as possible.</p>
+        </div>
+    </div>
+</section>
+
+<footer>
+    <p>🛡️ CyberSafe - Cyber Safety and Digital Fraud Awareness Platform</p>
+    <p>Stay Alert. Stay Safe. Stay CyberSmart.</p>
+</footer>
+
+<script>
+let token=localStorage.getItem("cybersafeToken");
+let user=JSON.parse(localStorage.getItem("cybersafeUser")||"null");
+let isSignup=false;
+
+const quizData=[
+{q:"Someone asks for your OTP over the phone. What should you do?",options:["Share it","Never share it","Post it online"],answer:1},
+{q:"What should you do before clicking a suspicious link?",options:["Click immediately","Verify the link","Forward it"],answer:1},
+{q:"Can you enter your UPI PIN to receive money?",options:["Yes","No","Only with strangers"],answer:1},
+{q:"What is phishing?",options:["A computer game","A method to steal information","A phone update"],answer:1},
+{q:"What is safer for passwords?",options:["Same password everywhere","Unique strong passwords","Your birth date"],answer:1},
+{q:"Someone offers guaranteed investment profits. What should you do?",options:["Trust them","Verify carefully","Send money quickly"],answer:1},
+{q:"What should you do if a relative asks for money from a new number?",options:["Immediately transfer","Verify directly","Ignore all security"],answer:1},
+{q:"Which number is India's cyber fraud helpline?",options:["100","1930","1234"],answer:1}
+];
+
+function api(path,options={}){
+    const headers={"Content-Type":"application/json"};
+    if(token)headers.Authorization="Bearer "+token;
+
+    return fetch(path,{...options,headers:{...headers,...(options.headers||{})}})
+    .then(async response=>{
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(data.error||"Something went wrong.");
+        return data;
+    });
+}
+
+function showAuth(){
+    document.getElementById("account").classList.remove("hidden");
+    document.getElementById("account").scrollIntoView();
+}
+
+function hideAuth(){
+    document.getElementById("account").classList.add("hidden");
+}
+
+function switchAuth(){
+    isSignup=!isSignup;
+    document.getElementById("authTitle").textContent=isSignup?"Create Account":"Login";
+    document.getElementById("authSubmit").textContent=isSignup?"Sign Up":"Login";
+    document.getElementById("signupFields").classList.toggle("hidden",!isSignup);
+    document.getElementById("authSwitchText").textContent=isSignup?"Already have an account?":"Don't have an account?";
+    document.getElementById("authSwitch").textContent=isSignup?"Login":"Sign up";
+    document.getElementById("authMessage").textContent="";
+}
+
+async function submitAuth(){
+    const email=document.getElementById("authEmail").value.trim();
+    const password=document.getElementById("authPassword").value;
+    const message=document.getElementById("authMessage");
+    message.textContent="";
+
+    try{
+        let data;
+
+        if(isSignup){
+            const name=document.getElementById("signupName").value.trim();
+            data=await api("/api/register",{method:"POST",body:JSON.stringify({name,email,password})});
+        }else{
+            data=await api("/api/login",{method:"POST",body:JSON.stringify({email,password})});
+        }
+
+        token=data.token;
+        user=data.user;
+
+        localStorage.setItem("cybersafeToken",token);
+        localStorage.setItem("cybersafeUser",JSON.stringify(user));
+
+        hideAuth();
+        updateUI();
+        loadDashboard();
+
+        if(user.role==="admin")loadAdminPanel();
+    }catch(error){
+        message.textContent=error.message;
+    }
+}
+
+function logout(){
+    token=null;
+    user=null;
+
+    localStorage.removeItem("cybersafeToken");
+    localStorage.removeItem("cybersafeUser");
+
+    updateUI();
+
+    document.getElementById("welcomeText").textContent="Login to see your personal progress.";
+    document.getElementById("quizzesTaken").textContent="0";
+    document.getElementById("bestScore").textContent="0%";
+    document.getElementById("averageScore").textContent="0%";
+    document.getElementById("scamChecks").textContent="0";
+    document.getElementById("quizHistory").textContent="Login to view your quiz history.";
+    document.getElementById("scamHistory").textContent="Login to view your checking history.";
+}
+
+function updateUI(){
+    const authButton=document.getElementById("authButton");
+    const logoutButton=document.getElementById("logoutButton");
+    const adminNav=document.getElementById("adminNav");
+    const adminPanel=document.getElementById("adminPanel");
+
+    if(token&&user){
+        authButton.classList.add("hidden");
+        logoutButton.classList.remove("hidden");
+        document.getElementById("welcomeText").textContent="Welcome, "+user.name+"! Your personal progress is shown below.";
+
+        if(user.role==="admin"){
+            adminNav.classList.remove("hidden");
+            adminPanel.classList.remove("hidden");
+        }else{
+            adminNav.classList.add("hidden");
+            adminPanel.classList.add("hidden");
+        }
+    }else{
+        authButton.classList.remove("hidden");
+        logoutButton.classList.add("hidden");
+        adminNav.classList.add("hidden");
+        adminPanel.classList.add("hidden");
+    }
+}
+
+async function refreshProfile(){
+    if(!token)return;
+
+    try{
+        user=await api("/api/me");
+        localStorage.setItem("cybersafeUser",JSON.stringify(user));
+        updateUI();
+
+        if(user.role==="admin")loadAdminPanel();
+    }catch(error){
+        logout();
+    }
+}
+
+async function loadDashboard(){
+    if(!token)return;
+
+    try{
+        const data=await api("/api/dashboard");
+
+        document.getElementById("quizzesTaken").textContent=data.quizzesTaken;
+        document.getElementById("bestScore").textContent=data.bestPercentage+"%";
+        document.getElementById("averageScore").textContent=data.averagePercentage+"%";
+        document.getElementById("scamChecks").textContent=data.scamChecks;
+
+        loadQuizHistory();
+        loadScamHistory();
+    }catch(error){}
+}
+
+async function loadQuizHistory(){
+    if(!token)return;
+
+    try{
+        const history=await api("/api/quiz-history");
+        const container=document.getElementById("quizHistory");
+
+        if(history.length===0){
+            container.textContent="No quizzes completed yet.";
+            return;
+        }
+
+        container.innerHTML=history.map(item=>
+            `<p>🏆 ${item.score}/${item.total} | ${new Date(item.created_at+" UTC").toLocaleString()}</p>`
+        ).join("");
+    }catch(error){}
+}
+
+async function loadScamHistory(){
+    if(!token)return;
+
+    try{
+        const history=await api("/api/scam-history");
+        const container=document.getElementById("scamHistory");
+
+        if(history.length===0){
+            container.textContent="No messages checked yet.";
+            return;
+        }
+
+        container.innerHTML=history.map(item=>
+            `<p>🔎 ${escapeHTML(item.result)} | ${new Date(item.created_at+" UTC").toLocaleString()}</p>`
+        ).join("");
+    }catch(error){}
+}
+
+async function checkScam(){
+    const message=document.getElementById("scamMessage").value.trim();
+    const resultBox=document.getElementById("scamResult");
+
+    if(!message){
+        resultBox.innerHTML='<div class="result">Please enter a message first.</div>';
+        return;
+    }
+
+    if(!token){
+        resultBox.innerHTML='<div class="result">Please login first to use the scam checker and save your history.</div>';
+        showAuth();
+        return;
+    }
+
+    resultBox.innerHTML='<div class="result">Analyzing message...</div>';
+
+    try{
+        const data=await api("/api/check-scam",{method:"POST",body:JSON.stringify({message})});
+
+        let className="safe";
+        if(data.result==="High Risk")className="high";
+        else if(data.result==="Suspicious")className="suspicious";
+
+        const findings=data.findings.length
+            ?data.findings.map(item=>`<li>${escapeHTML(item)}</li>`).join("")
+            :"<li>No obvious warning signs detected.</li>";
+
+        resultBox.innerHTML=`
+            <div class="result ${className}">
+                <h3>${escapeHTML(data.result)}</h3>
+                <p><b>Warning signs:</b></p>
+                <ul>${findings}</ul>
+                <p>${escapeHTML(data.disclaimer)}</p>
+            </div>`;
+
+        loadDashboard();
+        if(user&&user.role==="admin")loadAdminPanel();
+    }catch(error){
+        resultBox.innerHTML=`<div class="result">${escapeHTML(error.message)}</div>`;
+    }
+}
+
+function renderQuiz(){
+    const container=document.getElementById("quizQuestions");
+
+    container.innerHTML=quizData.map((question,index)=>`
+        <div class="quiz-question">
+            <h3>${index+1}. ${question.q}</h3>
+            ${question.options.map((option,i)=>`
+                <label>
+                    <input type="radio" name="q${index}" value="${i}">
+                    ${option}
+                </label>
+            `).join("")}
+        </div>`).join("");
+}
+
+async function submitQuiz(){
+    let score=0;
+
+    quizData.forEach((question,index)=>{
+        const selected=document.querySelector(`input[name="q${index}"]:checked`);
+        if(selected&&Number(selected.value)===question.answer)score++;
+    });
+
+    const result=document.getElementById("quizResult");
+
+    result.innerHTML=`
+        <div class="result">
+            <h3>Your Score: ${score}/${quizData.length}</h3>
+            <p>${score>=6?"Excellent! You have good cyber safety knowledge.":score>=4?"Good! Keep learning about cyber safety.":"Keep practising and learn how to identify scams."}</p>
+        </div>`;
+
+    if(token){
+        try{
+            await api("/api/quiz-score",{method:"POST",body:JSON.stringify({score,total:quizData.length})});
+            loadDashboard();
+            if(user&&user.role==="admin")loadAdminPanel();
+        }catch(error){
+            result.innerHTML+=`<p>${escapeHTML(error.message)}</p>`;
+        }
+    }else{
+        result.innerHTML+="<p>Login to save your quiz score and history.</p>";
+    }
+}
+
+function escapeHTML(text){
+    return String(text).replace(/[&<>"']/g,char=>({
+        "&":"&amp;",
+        "<":"&lt;",
+        ">":"&gt;",
+        '"':"&quot;",
+        "'":"&#39;"
+    }[char]));
+}
+
+// ADMIN PANEL DATA
+async function loadAdminPanel(){
+    if(!token||!user||user.role!=="admin")return;
+
+    const panel=document.getElementById("adminPanel");
+    panel.classList.remove("hidden");
+
+    try{
+        const stats=await api("/api/admin/stats");
+
+        document.getElementById("adminUsers").textContent=stats.totalUsers;
+        document.getElementById("adminQuizzes").textContent=stats.totalQuizzes;
+        document.getElementById("adminChecks").textContent=stats.totalChecks;
+        document.getElementById("adminHigh").textContent=stats.highRisk;
+        document.getElementById("adminSuspicious").textContent=stats.suspicious;
+        document.getElementById("adminAverage").textContent=stats.quizAverage+"%";
+        document.getElementById("adminToday").textContent=stats.usersToday;
+
+        loadAdminUsers();
+        loadAdminQuizChart();
+        loadAdminScamChart();
+        loadAdminActivity();
+    }catch(error){
+        panel.classList.add("hidden");
+    }
+}
+
+async function loadAdminUsers(){
+    try{
+        const users=await api("/api/admin/users");
+        const tbody=document.getElementById("adminUserTable");
+
+        if(!users.length){
+            tbody.innerHTML="<tr><td colspan='6'>No users yet.</td></tr>";
+            return;
+        }
+
+        tbody.innerHTML=users.map(u=>`
+            <tr>
+                <td>${escapeHTML(u.name)}</td>
+                <td>${escapeHTML(u.email)}</td>
+                <td>${u.role==="admin"?"👑 Admin":"User"}</td>
+                <td>${u.quizzes}</td>
+                <td>${u.scamChecks}</td>
+                <td>${escapeHTML(u.created_at||"")}</td>
+            </tr>`).join("");
+    }catch(error){
+        document.getElementById("adminUserTable").innerHTML="<tr><td colspan='6'>Unable to load users.</td></tr>";
+    }
+}
+
+async function loadAdminQuizChart(){
+    try{
+        const data=await api("/api/admin/quiz-analytics");
+        const container=document.getElementById("quizChart");
+
+        if(!data.distribution.length){
+            container.textContent="No quiz data yet.";
+            return;
+        }
+
+        const max=Math.max(...data.distribution.map(x=>x.count),1);
+
+        container.innerHTML=data.distribution.map(item=>{
+            const width=(item.count/max)*100;
+            return `
+                <div class="bar-row">
+                    <div class="bar-label">
+                        <span>${escapeHTML(item.range)}</span>
+                        <b>${item.count}</b>
+                    </div>
+                    <div class="bar" style="width:${width}%"></div>
+                </div>`;
+        }).join("")+`
+            <p class="small">Attempts: ${data.attempts} | Average: ${data.average}% | Best: ${data.best}%</p>`;
+    }catch(error){
+        document.getElementById("quizChart").textContent="Unable to load quiz analytics.";
+    }
+}
+
+async function loadAdminScamChart(){
+    try{
+        const data=await api("/api/admin/scam-analytics");
+        const container=document.getElementById("scamChart");
+
+        if(!data.categories.length){
+            container.textContent="No scam-check data yet.";
+            return;
+        }
+
+        const max=Math.max(...data.categories.map(x=>x.count),1);
+
+        container.innerHTML=data.categories.map(item=>{
+            const width=(item.count/max)*100;
+            return `
+                <div class="bar-row">
+                    <div class="bar-label">
+                        <span>${escapeHTML(item.result)}</span>
+                        <b>${item.count}</b>
+                    </div>
+                    <div class="bar" style="width:${width}%"></div>
+                </div>`;
+        }).join("");
+
+        const tbody=document.getElementById("adminScamTable");
+
+        if(!data.recent.length){
+            tbody.innerHTML="<tr><td colspan='4'>No records yet.</td></tr>";
+        }else{
+            tbody.innerHTML=data.recent.map(item=>`
+                <tr>
+                    <td>${escapeHTML(item.userName||"Unknown")}</td>
+                    <td>${escapeHTML(item.userEmail||"")}</td>
+                    <td>${escapeHTML(item.result)}</td>
+                    <td>${escapeHTML(item.created_at||"")}</td>
+                </tr>`).join("");
+        }
+    }catch(error){
+        document.getElementById("scamChart").textContent="Unable to load scam analytics.";
+    }
+}
+
+async function loadAdminActivity(){
+    try{
+        const activity=await api("/api/admin/activity");
+        const container=document.getElementById("adminActivity");
+
+        if(!activity.length){
+            container.textContent="No recent activity.";
+            return;
+        }
+
+        container.innerHTML=activity.map(item=>{
+            let detail=item.type==="quiz"
+                ?`🧠 Quiz: ${item.score}/${item.total}`
+                :`🔎 Scam check: ${escapeHTML(item.result||"")}`;
+
+            return `<p>${detail} | ${escapeHTML(item.userName||"Unknown user")} | ${escapeHTML(item.date||"")}</p>`;
+        }).join("");
+    }catch(error){
+        document.getElementById("adminActivity").textContent="Unable to load activity.";
+    }
+}
+
+updateUI();
+renderQuiz();
+
+if(token){
+    refreshProfile();
+    loadDashboard();
+}
+</script>
+
+</body>
+</html>
