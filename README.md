@@ -40,6 +40,17 @@ Requirements: Node.js 22 or later and npm.
 
 The SQLite database is created locally as `cybersafe.db`.
 
+## Start the project again later
+
+Closing the terminal or VS Code stops the local server. To run the project again, reopen a terminal and run these commands from the project folder:
+
+```powershell
+cd "C:\Users\SHRUTHVIDH R GOWDA\Desktop\cyber"
+npm start
+```
+
+Replace the path with your project folder if you moved it. Then open [http://localhost:3000](http://localhost:3000). If dependencies are missing, run `npm install` once before `npm start`. Keep your local `.env` file in the project folder; do not commit it. To stop the server, press **Ctrl+C** in the terminal.
+
 ## Demo account workflow
 
 There are no hard-coded demo usernames or passwords. Create accounts through **Login / Signup** in the app:
