@@ -1,102 +1,149 @@
 # CyberSafe
 
-CyberSafe is a cyber-safety awareness app with a quiz, Gemini-assisted scam checker, user dashboard, and admin analytics.
+**A cyber-safety and digital fraud awareness platform.** CyberSafe teaches people to recognise online scams, lets them check suspicious messages with AI, tests their knowledge with a quiz, and gives administrators a dashboard to track complaints and site activity.
 
-## Run locally
+**Live demo:** https://cyber-safe-app.vercel.app
 
-Requirements: Node.js 22 or later and npm.
+## Features
 
-1. Install dependencies:
+| Area | What it does |
+| --- | --- |
+| **Learn** | Guides to common scams (UPI, phishing, fake calls, fake offers, QR codes, investment and impersonation scams) plus practical safety tips. |
+| **Scam Checker** | Paste a suspicious SMS, email or message. Google Gemini rates the risk (High Risk / Suspicious / Low Risk), lists warning signs and suggests a next step. Falls back to a built-in keyword checker if the AI is unavailable. |
+| **Quiz** | Eight-question cyber-safety quiz with instant scoring. Scores are saved for logged-in users. |
+| **Dashboard** | Personal progress: quizzes taken, best and average score, scam-check history. |
+| **Complaints** | Logged-in users can report a scam or problem from the Help section. |
+| **Admin page** | Tracks total, open and resolved complaints, users and site visits. Admins can resolve or reopen complaints, filter them, and export CSV. |
+| **Visitor tracking** | Anonymous visit counts and unique visitors, shown to admins. |
+
+## Tech stack
+
+- **Frontend:** HTML, CSS and vanilla JavaScript (no build step)
+- **Backend:** Node.js and Express
+- **Database:** libSQL / SQLite. [Turso](https://turso.tech) in production, a local file in development.
+- **Auth:** JWT with bcrypt-hashed passwords
+- **AI:** Google Gemini API
+- **Hosting:** Vercel
+- **Mobile:** Capacitor Android project in `android/`
+
+## Project structure
+
+```
+index.html      Landing page (learn, tips, checker, quiz, dashboard, help)
+login.html      Login and signup page
+admin.html      Admin dashboard (complaints, stats)
+server.js       Express API and database setup
+vercel.json     Vercel deployment configuration
+www/            Web assets for the Capacitor Android app
+android/        Capacitor Android project
+```
+
+## Getting started
+
+**Requirements:** Node.js 22 or later and npm.
+
+1. **Clone and install**
 
    ```sh
+   git clone https://github.com/shruthvidhrg-bit/cybersafe.git
+   cd cybersafe
    npm install
    ```
 
-2. Create a `.env` file in the project root. Do not commit this file.
+2. **Create a `.env` file** in the project root. Never commit it.
 
    ```env
    JWT_SECRET=replace-with-a-long-random-secret
-   ADMIN_EMAIL=admin@example.com
    GEMINI_API_KEY=your-google-ai-studio-api-key
+   ADMIN_EMAIL=you@example.com
+   DEMO_ADMIN=true
    ```
 
-   Generate a secret locally with:
+   Generate a secret with:
 
    ```sh
    node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    ```
 
-   Use the generated value for `JWT_SECRET`. Set `ADMIN_EMAIL` to the email address that should receive admin access. Leave it empty to disable admin access.
-
-   Get a Gemini API key from [Google AI Studio](https://aistudio.google.com/api-keys). The app uses `gemini-3.5-flash-lite` by default; quotas and model availability can change. If a model is busy, the app automatically tries `gemini-flash-lite-latest` and `gemini-2.5-flash-lite`. Set `GEMINI_MODEL` in `.env` to use a different first choice. Keep the key in `.env` only; never put it in frontend code or commit it. Restart the server after changing `.env`.
-
-3. Start the server:
+3. **Start the server**
 
    ```sh
    npm start
    ```
 
-4. Open [http://localhost:3000](http://localhost:3000). Check [http://localhost:3000/api/status](http://localhost:3000/api/status) to confirm the backend is running.
+4. **Open** http://localhost:3000. Check http://localhost:3000/api/status to confirm the backend is running. If port 3000 is busy, set another one: `PORT=4173 npm start` (macOS/Linux) or `$env:PORT=4173; npm start` (PowerShell).
 
-The SQLite database is created locally as `cybersafe.db`.
+A local database file, `cybersafe.db`, is created automatically.
 
-## Start the project again later
+### Environment variables
 
-Closing the terminal or VS Code stops the local server. To run the project again, reopen a terminal and run these commands from the project folder:
+| Variable | Required | Description |
+| --- | --- | --- |
+| `JWT_SECRET` | Yes | Secret used to sign login tokens. |
+| `GEMINI_API_KEY` | No | Google AI Studio key. Without it, the keyword-based checker is used. |
+| `GEMINI_MODEL` | No | First-choice model. Default `gemini-3.5-flash-lite`. If a model is busy, the app tries `gemini-flash-lite-latest` and `gemini-2.5-flash-lite`. |
+| `ADMIN_EMAIL` | No | The account that signs up with this email becomes admin. |
+| `DEMO_ADMIN` | No | `true` enables the one-click demo admin login (see below). |
+| `TURSO_DATABASE_URL` | No | Turso database URL. If unset, a local `cybersafe.db` file is used. |
+| `TURSO_AUTH_TOKEN` | No | Turso access token, used with `TURSO_DATABASE_URL`. |
+| `PORT` | No | Server port. Default `3000`. |
 
-```powershell
-cd "C:\Users\SHRUTHVIDH R GOWDA\Desktop\cyber"
-npm start
-```
+## Demo admin login
 
-Replace the path with your project folder if you moved it. Then open [http://localhost:3000](http://localhost:3000). If dependencies are missing, run `npm install` once before `npm start`. Keep your local `.env` file in the project folder; do not commit it. To stop the server, press **Ctrl+C** in the terminal.
+With `DEMO_ADMIN=true`, the login page shows a **One-click Admin Login (demo)** button that signs in and opens `/admin.html`. The demo account is created automatically on startup.
 
-## Admin demo login (one click)
+| Field | Value |
+| --- | --- |
+| Email | `admin@cybersafe.demo` |
+| Password | `Admin@12345` |
 
-For a local demo, add this line to `.env` and restart the server:
+> **Demo use only.** When enabled, anyone who opens the site can become admin. Leave `DEMO_ADMIN` unset in any real deployment. To switch it off on Vercel: `vercel env rm DEMO_ADMIN production`, then redeploy.
 
-```env
-DEMO_ADMIN=true
-```
+To use a real admin account instead, set `ADMIN_EMAIL` and sign up with that exact email.
 
-Then open `/login.html` (for example [http://localhost:3000/login.html](http://localhost:3000/login.html)) and click **One-click Admin Login (demo)**. It signs you in and opens the admin page at `/admin.html`.
+## Deployment (Vercel)
 
-Demo admin credentials (for the normal login form, if you prefer):
+The app runs on Vercel as a single Node function. Vercel's filesystem is temporary, so a hosted database is required.
 
-| Field    | Value                  |
-| -------- | ---------------------- |
-| Email    | `admin@cybersafe.demo` |
-| Password | `Admin@12345`          |
+1. Create a free Turso database and generate a read/write token.
+2. Add the environment variables to the Vercel project (`JWT_SECRET`, `GEMINI_API_KEY`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, and optionally `ADMIN_EMAIL`):
 
-The demo admin account is created automatically on startup when `DEMO_ADMIN=true`, and the one-click button appears for every visitor, including on Vercel. This is for demos only: anyone who opens the site can become admin. To switch it off, remove `DEMO_ADMIN` (on Vercel: `vercel env rm DEMO_ADMIN production`, then redeploy).
+   ```sh
+   vercel env add JWT_SECRET production
+   ```
 
-### Admin page
+3. Deploy:
 
-`/admin.html` shows total, open and resolved **complaints**, registered users, site visits and unique visitors. Two simple tools:
+   ```sh
+   vercel deploy --prod
+   ```
 
-- **Resolve / Reopen** a complaint, and filter the list by All / Open / Resolved.
-- **Export CSV** of all complaints.
+## API overview
 
-Logged-in users file complaints from the **Submit a Complaint** form in the Help section of the landing page.
+Protected endpoints need the `Authorization: Bearer <token>` header returned by login or signup.
 
-## Demo account workflow
+| Endpoint | Access | Purpose |
+| --- | --- | --- |
+| `POST /api/register`, `POST /api/login` | Public | Create an account / log in. |
+| `GET /api/me`, `GET /api/dashboard` | User | Profile and progress. |
+| `POST /api/quiz-score`, `GET /api/quiz-history` | User | Save and list quiz results. |
+| `POST /api/check-scam`, `GET /api/scam-history` | User | Analyse a message and list past checks. |
+| `POST /api/complaints` | User | Submit a complaint. |
+| `POST /api/visit` | Public | Record a site visit. |
+| `GET /api/admin/stats`, `/users`, `/complaints`, `/activity`, `/quiz-analytics`, `/scam-analytics` | Admin | Dashboard data. |
+| `PATCH /api/admin/complaints/:id` | Admin | Resolve or reopen a complaint. |
 
-There are no hard-coded demo usernames or passwords. Create accounts through **Login / Signup** in the app:
+## Security and privacy notes
 
-- **Regular demo account:** sign up with any unused email address and a password of at least 8 characters.
-- **Admin demo account:** set `ADMIN_EMAIL` in `.env` to an email address you control, restart the server, then sign up with that exact email. The account receives admin access. If that account already exists, the server updates its role on startup.
-- Log in using the email and password chosen during signup. The app saves the login token in the browser's local storage; use **Logout** to clear it.
-
-Do not use a real user's password for a demo. Keep `.env`, passwords, tokens, and the local database out of Git. The project `.gitignore` excludes these local files.
-
-## Scam checker and Gemini
-
-When `GEMINI_API_KEY` is configured, scam checks send the submitted message to Google's Gemini API for contextual risk classification, evidence, and suggested next steps. Without a key, the app uses its local keyword-based checker. The result labels which mode was used. Gemini free-tier limits apply, and Google may use free-tier submitted content to improve its products; do not submit passwords, OTPs, or other sensitive information. AI output is not proof that a message is safe or fraudulent.
-
-## API
-
-The Express server provides registration and login, profile and dashboard data, quiz history and score storage, scam checks and history, and admin analytics. Protected endpoints require the bearer token returned by login or signup.
+- Passwords are hashed with bcrypt. Login tokens expire after 7 days.
+- Keep `.env`, tokens and the local database out of Git. The `.gitignore` already excludes them.
+- When Gemini is enabled, submitted messages are sent to Google's Gemini API, and free-tier content may be used to improve Google products. Do not submit passwords, OTPs or other sensitive information.
+- AI output is not proof that a message is safe or fraudulent. Always verify requests through an official channel.
 
 ## Android
 
-The Capacitor Android project is in `android/`. Its configured web asset directory is `www/`; when changing the frontend, ensure the app's web assets are updated before syncing or building the Android project.
+The Capacitor Android project lives in `android/` and uses `www/` as its web asset directory. After changing the frontend, copy the updated files into `www/` before syncing or building the Android app.
+
+## Reporting cyber fraud (India)
+
+Call the national cyber-crime helpline **1930** or report online at https://cybercrime.gov.in/. If you suspect financial fraud, contact your bank immediately.
