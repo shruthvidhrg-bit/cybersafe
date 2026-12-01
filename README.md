@@ -68,7 +68,7 @@ Demo admin credentials (for the normal login form, if you prefer):
 | Email    | `admin@cybersafe.demo` |
 | Password | `Admin@12345`          |
 
-The demo admin account is created automatically on startup when `DEMO_ADMIN=true`. The one-click button only works for requests from the same machine (localhost) and is disabled when `DEMO_ADMIN` is unset or `NODE_ENV=production`. Never enable it on a public deployment.
+The demo admin account is created automatically on startup when `DEMO_ADMIN=true`, and the one-click button appears for every visitor, including on Vercel. This is for demos only: anyone who opens the site can become admin. To switch it off, remove `DEMO_ADMIN` (on Vercel: `vercel env rm DEMO_ADMIN production`, then redeploy).
 
 ### Admin page
 

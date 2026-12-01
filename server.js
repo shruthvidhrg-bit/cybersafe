@@ -11,8 +11,8 @@ const path = require("path");
 const app = express();
 const PORT = process.env.PORT || 3000;
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
-// Local demo admin (one-click login). Only active when DEMO_ADMIN=true in .env.
-const DEMO_ADMIN = process.env.DEMO_ADMIN === "true" && process.env.NODE_ENV !== "production";
+// Demo admin (one-click login). Only active when DEMO_ADMIN=true. Anyone can use it, so use for demos only.
+const DEMO_ADMIN = process.env.DEMO_ADMIN === "true";
 const DEMO_ADMIN_EMAIL = "admin@cybersafe.demo";
 const DEMO_ADMIN_PASSWORD = "Admin@12345";
 const isAdminEmail = (email) =>
@@ -115,7 +115,7 @@ if (DEMO_ADMIN) {
         await db.prepare("INSERT INTO users (name,email,password,role) VALUES (?,?,?,'admin')")
             .run("Demo Admin", DEMO_ADMIN_EMAIL, bcrypt.hashSync(DEMO_ADMIN_PASSWORD, 12));
     }
-    console.log("Demo admin enabled (local only): " + DEMO_ADMIN_EMAIL);
+    console.log("Demo admin enabled: " + DEMO_ADMIN_EMAIL);
 }
 
 // Assign the admin role to the configured admin accounts
@@ -218,13 +218,13 @@ app.post("/api/visit", async (req, res) => {
     res.json({ ok: true });
 });
 
-// DEMO ADMIN ONE-CLICK LOGIN (local machine only, requires DEMO_ADMIN=true)
+// DEMO ADMIN ONE-CLICK LOGIN (requires DEMO_ADMIN=true; remove the variable to disable)
 app.get("/api/demo-status", async (req, res) => {
-    res.json({ enabled: DEMO_ADMIN && isLoopback(req) });
+    res.json({ enabled: DEMO_ADMIN });
 });
 
 app.post("/api/demo-admin-login", async (req, res) => {
-    if (!DEMO_ADMIN || !isLoopback(req)) {
+    if (!DEMO_ADMIN) {
         return res.status(404).json({ error: "Not found." });
     }
     const user = await db.prepare(
@@ -239,11 +239,6 @@ app.post("/api/demo-admin-login", async (req, res) => {
     );
     res.json({ token, user });
 });
-
-function isLoopback(req) {
-    const ip = req.socket.remoteAddress || "";
-    return ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1";
-}
 
 // COMPLAINTS
 app.post("/api/complaints", authenticateToken, async (req, res) => {
