@@ -28,7 +28,7 @@ Requirements: Node.js 22 or later and npm.
 
    Use the generated value for `JWT_SECRET`. Set `ADMIN_EMAIL` to the email address that should receive admin access. Leave it empty to disable admin access.
 
-   Get a Gemini API key from [Google AI Studio](https://aistudio.google.com/api-keys). The app uses `gemini-3.1-flash-lite` by default; quotas and model availability can change. Set `GEMINI_MODEL` in `.env` to another model available to your API key if needed. Keep the key in `.env` only; never put it in frontend code or commit it. Restart the server after changing `.env`.
+   Get a Gemini API key from [Google AI Studio](https://aistudio.google.com/api-keys). The app uses `gemini-3.5-flash-lite` by default; quotas and model availability can change. If a model is busy, the app automatically tries `gemini-flash-lite-latest` and `gemini-2.5-flash-lite`. Set `GEMINI_MODEL` in `.env` to use a different first choice. Keep the key in `.env` only; never put it in frontend code or commit it. Restart the server after changing `.env`.
 
 3. Start the server:
 
@@ -50,6 +50,34 @@ npm start
 ```
 
 Replace the path with your project folder if you moved it. Then open [http://localhost:3000](http://localhost:3000). If dependencies are missing, run `npm install` once before `npm start`. Keep your local `.env` file in the project folder; do not commit it. To stop the server, press **Ctrl+C** in the terminal.
+
+## Admin demo login (one click)
+
+For a local demo, add this line to `.env` and restart the server:
+
+```env
+DEMO_ADMIN=true
+```
+
+Then open `/login.html` (for example [http://localhost:3000/login.html](http://localhost:3000/login.html)) and click **One-click Admin Login (demo)**. It signs you in and opens the admin page at `/admin.html`.
+
+Demo admin credentials (for the normal login form, if you prefer):
+
+| Field    | Value                  |
+| -------- | ---------------------- |
+| Email    | `admin@cybersafe.demo` |
+| Password | `Admin@12345`          |
+
+The demo admin account is created automatically on startup when `DEMO_ADMIN=true`. The one-click button only works for requests from the same machine (localhost) and is disabled when `DEMO_ADMIN` is unset or `NODE_ENV=production`. Never enable it on a public deployment.
+
+### Admin page
+
+`/admin.html` shows total, open and resolved **complaints**, registered users, site visits and unique visitors. Two simple tools:
+
+- **Resolve / Reopen** a complaint, and filter the list by All / Open / Resolved.
+- **Export CSV** of all complaints.
+
+Logged-in users file complaints from the **Submit a Complaint** form in the Help section of the landing page.
 
 ## Demo account workflow
 

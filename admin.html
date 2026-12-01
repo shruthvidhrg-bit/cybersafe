@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin | CyberSafe</title>
+<link rel="icon" href="Cyber-Safe.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;font-family:Inter,system-ui,sans-serif;color:#e2e8f0;line-height:1.6;background:#0b1226 fixed;background-image:radial-gradient(900px 500px at 0% 0%,rgba(6,182,212,.14),transparent 60%),radial-gradient(900px 500px at 100% 100%,rgba(99,102,241,.2),transparent 60%)}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 5%;background:rgba(7,12,28,.85);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.08)}
+.brand{display:flex;align-items:center;gap:12px;color:#fff;text-decoration:none;font-weight:700}
+.brand img{height:130px;width:auto;margin:-44px -40px;mix-blend-mode:screen}
+.tag{background:#fbbf24;color:#451a03;font-size:11px;font-weight:700;letter-spacing:.05em;padding:3px 10px;border-radius:99px}
+.right{display:flex;gap:10px;align-items:center;font-size:14px;color:#94a3b8}
+button,.btn{font:inherit;font-weight:600;font-size:14px;border:none;border-radius:10px;padding:9px 16px;cursor:pointer;color:#e0e7ff;background:rgba(255,255,255,.1);text-decoration:none;display:inline-block}
+button:hover,.btn:hover{background:rgba(255,255,255,.18)}
+.primary{background:linear-gradient(135deg,#4f46e5,#6366f1);color:#fff}
+main{width:92%;max-width:1120px;margin:36px auto 60px}
+h1{font-size:30px;color:#fff;letter-spacing:-.02em}
+.sub{color:#94a3b8;margin-bottom:24px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin-bottom:28px}
+.stat{padding:22px;text-align:center;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+.stat h3{font-size:36px;font-weight:800;background:linear-gradient(135deg,#a5b4fc,#67e8f9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat.alert h3{background:linear-gradient(135deg,#fca5a5,#fbbf24);-webkit-background-clip:text;background-clip:text}
+.stat p{font-size:13px;color:#94a3b8}
+.card{padding:24px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.bar h2{font-size:20px;color:#fff}
+.tabs{display:flex;gap:6px}
+.tabs button.on{background:linear-gradient(135deg,rgba(99,102,241,.55),rgba(6,182,212,.4));color:#fff}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:12px;text-align:left;border-bottom:1px solid rgba(255,255,255,.08);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#94a3b8}
+td.msg{max-width:340px;color:#cbd5e1;word-break:break-word}
+.badge{padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700}
+.open{background:rgba(245,158,11,.18);color:#fde68a}
+.resolved{background:rgba(34,197,94,.18);color:#bbf7d0}
+.empty{text-align:center;color:#94a3b8;padding:30px}
+</style>
+</head>
+<body>
+<header>
+    <a class="brand" href="/"><img src="Cyber-Safe.png" alt="CyberSafe"><span class="tag">ADMIN</span></a>
+    <div class="right"><span id="who"></span><a class="btn" href="/">View site</a><button id="logout">Logout</button></div>
+</header>
+
+<main>
+    <h1>Admin Dashboard</h1>
+    <p class="sub">Track complaints and site activity.</p>
+
+    <div class="stats">
+        <div class="stat alert"><h3 id="sTotal">0</h3><p>Total Complaints</p></div>
+        <div class="stat alert"><h3 id="sOpen">0</h3><p>Open</p></div>
+        <div class="stat"><h3 id="sResolved">0</h3><p>Resolved</p></div>
+        <div class="stat"><h3 id="sUsers">0</h3><p>Registered Users</p></div>
+        <div class="stat"><h3 id="sVisits">0</h3><p>Site Visits</p></div>
+        <div class="stat"><h3 id="sVisitors">0</h3><p>Unique Visitors</p></div>
+    </div>
+
+    <div class="card">
+        <div class="bar">
+            <h2>Complaints</h2>
+            <div class="tabs" id="tabs">
+                <button data-f="all" class="on">All</button>
+                <button data-f="open">Open</button>
+                <button data-f="resolved">Resolved</button>
+            </div>
+            <button class="primary" id="csv">Export CSV</button>
+        </div>
+        <div class="wrap">
+            <table>
+                <thead><tr><th>#</th><th>From</th><th>Subject</th><th>Details</th><th>Date</th><th>Status</th><th></th></tr></thead>
+                <tbody id="rows"><tr><td colspan="7" class="empty">Loading...</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const token=localStorage.getItem("cybersafeToken");
+let all=[],filter="all";
+
+function esc(t){return String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function leave(){localStorage.removeItem("cybersafeToken");localStorage.removeItem("cybersafeUser");location.replace("login.html");}
+
+async function api(path,opt={}){
+    const r=await fetch(path,{...opt,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token}});
+    const d=await r.json().catch(()=>({}));
+    if(r.status===401||r.status===403)throw new Error("AUTH");
+    if(!r.ok)throw new Error(d.error||"Request failed.");
+    return d;
+}
+
+function render(){
+    const list=all.filter(c=>filter==="all"||c.status===filter);
+    $("rows").innerHTML=list.length?list.map(c=>`
+        <tr>
+            <td>${c.id}</td>
+            <td>${esc(c.userName)}<br><span style="color:#94a3b8;font-size:12px">${esc(c.userEmail)}</span></td>
+            <td>${esc(c.subject)}</td>
+            <td class="msg">${esc(c.message)}</td>
+            <td>${esc((c.created_at||"").slice(0,16))}</td>
+            <td><span class="badge ${c.status}">${c.status}</span></td>
+            <td><button data-id="${c.id}" data-to="${c.status==="open"?"resolved":"open"}">${c.status==="open"?"Mark resolved":"Reopen"}</button></td>
+        </tr>`).join(""):'<tr><td colspan="7" class="empty">No complaints to show.</td></tr>';
+}
+
+async function load(){
+    try{
+        const [stats,list]=await Promise.all([api("/api/admin/stats"),api("/api/admin/complaints")]);
+        $("sTotal").textContent=stats.totalComplaints;
+        $("sOpen").textContent=stats.openComplaints;
+        $("sResolved").textContent=stats.resolvedComplaints;
+        $("sUsers").textContent=stats.totalUsers;
+        $("sVisits").textContent=stats.totalVisits;
+        $("sVisitors").textContent=stats.uniqueVisitors;
+        all=list;render();
+    }catch(e){
+        if(e.message==="AUTH")return leave();
+        $("rows").innerHTML='<tr><td colspan="7" class="empty">'+esc(e.message)+'</td></tr>';
+    }
+}
+
+$("tabs").onclick=e=>{
+    const f=e.target.dataset.f;if(!f)return;
+    filter=f;[...$("tabs").children].forEach(b=>b.classList.toggle("on",b===e.target));render();
+};
+$("rows").onclick=async e=>{
+    const b=e.target.closest("button[data-id]");if(!b)return;
+    b.disabled=true;
+    try{await api("/api/admin/complaints/"+b.dataset.id,{method:"PATCH",body:JSON.stringify({status:b.dataset.to})});await load();}
+    catch(err){alert(err.message);b.disabled=false;}
+};
+$("csv").onclick=()=>{
+    const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"';
+    const rows=[["ID","Name","Email","Subject","Details","Date","Status"],...all.map(c=>[c.id,c.userName,c.userEmail,c.subject,c.message,c.created_at,c.status])];
+    const blob=new Blob([rows.map(r=>r.map(q).join(",")).join("\n")],{type:"text/csv"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="complaints.csv";a.click();URL.revokeObjectURL(a.href);
+};
+$("logout").onclick=leave;
+
+if(!token)location.replace("login.html");
+else{
+    try{const u=JSON.parse(localStorage.getItem("cybersafeUser")||"null");if(u)$("who").textContent=u.name;}catch(e){}
+    load();
+}
+</script>
+</body>
+</html>

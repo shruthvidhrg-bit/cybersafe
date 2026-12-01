@@ -3,3 +3,5 @@ node_modules/
 cybersafe.db
 cybersafe.db-shm
 cybersafe.db-wal
+.vercel
+.env*

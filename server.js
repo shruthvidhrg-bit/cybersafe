@@ -5,28 +5,56 @@ const express = require("express");
 const cors = require("cors");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-const Database = require("better-sqlite3");
+const { createClient } = require("@libsql/client");
 const path = require("path");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+// Local demo admin (one-click login). Only active when DEMO_ADMIN=true in .env.
+const DEMO_ADMIN = process.env.DEMO_ADMIN === "true" && process.env.NODE_ENV !== "production";
+const DEMO_ADMIN_EMAIL = "admin@cybersafe.demo";
+const DEMO_ADMIN_PASSWORD = "Admin@12345";
+const isAdminEmail = (email) =>
+    (ADMIN_EMAIL && email === ADMIN_EMAIL) || (DEMO_ADMIN && email === DEMO_ADMIN_EMAIL);
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || "").trim();
-const GEMINI_MODEL = (process.env.GEMINI_MODEL || "gemini-3.1-flash-lite").trim();
+const GEMINI_MODEL = (process.env.GEMINI_MODEL || "gemini-3.5-flash-lite").trim();
 
 if (!process.env.JWT_SECRET) {
     console.error("Missing JWT_SECRET in .env file");
     process.exit(1);
 }
 
-if (!ADMIN_EMAIL) {
+if (!ADMIN_EMAIL && !DEMO_ADMIN) {
     console.warn("ADMIN_EMAIL not set in .env. Admin access is disabled.");
 }
 
-const db = new Database("cybersafe.db");
-db.pragma("journal_mode = WAL");
+// Database: Turso (shared, persistent) when TURSO_DATABASE_URL is set, otherwise a local file.
+const client = createClient(
+    process.env.TURSO_DATABASE_URL
+        ? { url: process.env.TURSO_DATABASE_URL.replace(/^libsql:/, "https:"), authToken: process.env.TURSO_AUTH_TOKEN }
+        : { url: "file:cybersafe.db" }
+);
 
-db.exec(`
+const db = {
+    prepare(sql) {
+        return {
+            async get(...args) { return (await client.execute({ sql, args })).rows[0]; },
+            async all(...args) { return (await client.execute({ sql, args })).rows; },
+            async run(...args) {
+                const r = await client.execute({ sql, args });
+                return {
+                    changes: r.rowsAffected,
+                    lastInsertRowid: r.lastInsertRowid == null ? null : Number(r.lastInsertRowid)
+                };
+            }
+        };
+    },
+    exec(sql) { return client.executeMultiple(sql); }
+};
+
+async function initDatabase() {
+await db.exec(`
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -45,6 +73,22 @@ CREATE TABLE IF NOT EXISTS quiz_scores (
     FOREIGN KEY (user_id) REFERENCES users(id)
 );
 
+CREATE TABLE IF NOT EXISTS site_visits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    visitor_id TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS complaints (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    subject TEXT NOT NULL,
+    message TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
 CREATE TABLE IF NOT EXISTS scam_checks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,
@@ -57,27 +101,67 @@ CREATE TABLE IF NOT EXISTS scam_checks (
 
 // Migrate older databases that don't have the role column
 try {
-    db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'");
+    await db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'");
 } catch (error) {
     if (!error.message.includes("duplicate column name")) {
         throw error;
     }
 }
 
-// Assign the admin role to the account matching ADMIN_EMAIL
-if (ADMIN_EMAIL) {
-    db.prepare("UPDATE users SET role='user' WHERE role='admin' AND email != ?")
-        .run(ADMIN_EMAIL);
-
-    db.prepare("UPDATE users SET role='admin' WHERE email=?")
-        .run(ADMIN_EMAIL);
+// Seed the local demo admin account
+if (DEMO_ADMIN) {
+    const exists = await db.prepare("SELECT id FROM users WHERE email=?").get(DEMO_ADMIN_EMAIL);
+    if (!exists) {
+        await db.prepare("INSERT INTO users (name,email,password,role) VALUES (?,?,?,'admin')")
+            .run("Demo Admin", DEMO_ADMIN_EMAIL, bcrypt.hashSync(DEMO_ADMIN_PASSWORD, 12));
+    }
+    console.log("Demo admin enabled (local only): " + DEMO_ADMIN_EMAIL);
 }
 
-app.use(cors());
-app.use(express.json({ limit: "20kb" }));
-app.use(express.static(__dirname));
+// Assign the admin role to the configured admin accounts
+await db.prepare("UPDATE users SET role='user' WHERE role='admin' AND email != ? AND email != ?")
+    .run(ADMIN_EMAIL || "", DEMO_ADMIN ? DEMO_ADMIN_EMAIL : "");
 
-function authenticateToken(req, res, next) {
+if (ADMIN_EMAIL) {
+    await db.prepare("UPDATE users SET role='admin' WHERE email=?").run(ADMIN_EMAIL);
+}
+if (DEMO_ADMIN) {
+    await db.prepare("UPDATE users SET role='admin' WHERE email=?").run(DEMO_ADMIN_EMAIL);
+}
+
+}
+
+// Set up the database once, but retry on the next request if it failed (e.g. a network blip)
+let readyPromise = null;
+function ready() {
+    if (!readyPromise) {
+        readyPromise = (async () => {
+            let lastError;
+            for (let attempt = 1; attempt <= 3; attempt++) {
+                try { return await initDatabase(); }
+                catch (error) {
+                    lastError = error;
+                    console.error("Database setup failed (attempt " + attempt + "):", error.message);
+                    await new Promise((r) => setTimeout(r, 500 * attempt));
+                }
+            }
+            throw lastError;
+        })().catch((error) => { readyPromise = null; throw error; });
+    }
+    return readyPromise;
+}
+ready().catch(() => {});
+
+app.use(cors());
+app.use(async (req, res, next) => {
+    try { await ready(); next(); } catch { res.status(503).json({ error: "Database unavailable." }); }
+});
+app.use(express.json({ limit: "20kb" }));
+for (const file of ["login.html", "admin.html", "index.html", "Cyber-Safe.png"]) {
+    app.get("/" + file, (req, res) => res.sendFile(path.join(__dirname, file)));
+}
+
+async function authenticateToken(req, res, next) {
     const auth = req.headers.authorization;
 
     if (!auth || !auth.startsWith("Bearer ")) {
@@ -89,16 +173,22 @@ function authenticateToken(req, res, next) {
             auth.split(" ")[1],
             process.env.JWT_SECRET
         );
-        next();
     } catch {
-        res.status(401).json({ error: "Invalid login." });
+        return res.status(401).json({ error: "Invalid login." });
     }
+
+    // The account may no longer exist (e.g. the database was reset)
+    if (!await db.prepare("SELECT 1 FROM users WHERE id=?").get(req.user.id)) {
+        return res.status(401).json({ error: "Session expired. Please log in again." });
+    }
+    next();
 }
 
 // ADMIN MIDDLEWARE
 function authenticateAdmin(req, res, next) {
-    authenticateToken(req, res, () => {
-        const currentUser = db.prepare(
+    authenticateToken(req, res, async () => {
+      try {
+        const currentUser = await db.prepare(
             "SELECT id, email, role FROM users WHERE id=?"
         ).get(req.user.id);
 
@@ -110,14 +200,90 @@ function authenticateAdmin(req, res, next) {
 
         req.user = currentUser;
         next();
+      } catch (error) { next(error); }
     });
 }
 
-app.get("/", (req, res) => {
+app.get("/", async (req, res) => {
     res.sendFile(path.join(__dirname, "index.html"));
 });
 
-app.get("/api/status", (req, res) => {
+// VISITOR TRACKING (public; the page sends one ping per browser session)
+app.post("/api/visit", async (req, res) => {
+    const id = String((req.body && req.body.visitorId) || "").slice(0, 64);
+    if (!/^[\w-]{8,64}$/.test(id)) {
+        return res.status(400).json({ error: "Invalid visitor id." });
+    }
+    await db.prepare("INSERT INTO site_visits (visitor_id) VALUES (?)").run(id);
+    res.json({ ok: true });
+});
+
+// DEMO ADMIN ONE-CLICK LOGIN (local machine only, requires DEMO_ADMIN=true)
+app.get("/api/demo-status", async (req, res) => {
+    res.json({ enabled: DEMO_ADMIN && isLoopback(req) });
+});
+
+app.post("/api/demo-admin-login", async (req, res) => {
+    if (!DEMO_ADMIN || !isLoopback(req)) {
+        return res.status(404).json({ error: "Not found." });
+    }
+    const user = await db.prepare(
+        "SELECT id,name,email,role FROM users WHERE email=?"
+    ).get(DEMO_ADMIN_EMAIL);
+    if (!user) return res.status(404).json({ error: "Demo admin missing." });
+
+    const token = jwt.sign(
+        { id: user.id, email: user.email },
+        process.env.JWT_SECRET,
+        { expiresIn: "1d" }
+    );
+    res.json({ token, user });
+});
+
+function isLoopback(req) {
+    const ip = req.socket.remoteAddress || "";
+    return ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1";
+}
+
+// COMPLAINTS
+app.post("/api/complaints", authenticateToken, async (req, res) => {
+    const subject = String((req.body && req.body.subject) || "").trim();
+    const message = String((req.body && req.body.message) || "").trim();
+    if (!subject || !message) {
+        return res.status(400).json({ error: "Subject and details are required." });
+    }
+    if (subject.length > 120 || message.length > 2000) {
+        return res.status(400).json({ error: "Complaint is too long." });
+    }
+    await db.prepare("INSERT INTO complaints (user_id,subject,message) VALUES (?,?,?)")
+        .run(req.user.id, subject, message);
+    res.status(201).json({ ok: true });
+});
+
+app.get("/api/admin/complaints", authenticateAdmin, async (req, res) => {
+    const rows = await db.prepare(`
+        SELECT c.id, c.subject, c.message, c.status, c.created_at,
+               u.name AS userName, u.email AS userEmail
+        FROM complaints c
+        LEFT JOIN users u ON c.user_id=u.id
+        ORDER BY c.id DESC
+        LIMIT 500
+    `).all();
+    res.json(rows);
+});
+
+app.patch("/api/admin/complaints/:id", authenticateAdmin, async (req, res) => {
+    const status = req.body && req.body.status;
+    if (status !== "open" && status !== "resolved") {
+        return res.status(400).json({ error: "Invalid status." });
+    }
+    const r = await db.prepare("UPDATE complaints SET status=? WHERE id=?")
+        .run(status, Number(req.params.id));
+    if (!r.changes) return res.status(404).json({ error: "Complaint not found." });
+    res.json({ ok: true });
+});
+
+app.get("/api/status", async (req, res) => {
     res.json({ message: "CyberSafe backend is running!" });
 });
 
@@ -154,11 +320,11 @@ app.post("/api/register", async (req, res) => {
 
         const hashed = await bcrypt.hash(password, 12);
 
-        const role = ADMIN_EMAIL && normalizedEmail === ADMIN_EMAIL
+        const role = isAdminEmail(normalizedEmail)
             ? "admin"
             : "user";
 
-        const result = db.prepare(
+        const result = await db.prepare(
             "INSERT INTO users (name,email,password,role) VALUES (?,?,?,?)"
         ).run(name.trim(), normalizedEmail, hashed, role);
 
@@ -200,7 +366,7 @@ app.post("/api/login", async (req, res) => {
             });
         }
 
-        const user = db.prepare(
+        const user = await db.prepare(
             "SELECT * FROM users WHERE email = ?"
         ).get(email.trim().toLowerCase());
 
@@ -211,11 +377,11 @@ app.post("/api/login", async (req, res) => {
         }
 
         // Refresh role from configured admin email
-        const role = ADMIN_EMAIL && user.email === ADMIN_EMAIL
+        const role = isAdminEmail(user.email)
             ? "admin"
             : "user";
 
-        db.prepare("UPDATE users SET role=? WHERE id=?")
+        await db.prepare("UPDATE users SET role=? WHERE id=?")
             .run(role, user.id);
 
         const token = jwt.sign(
@@ -241,8 +407,8 @@ app.post("/api/login", async (req, res) => {
 });
 
 // USER PROFILE
-app.get("/api/me", authenticateToken, (req, res) => {
-    const user = db.prepare(
+app.get("/api/me", authenticateToken, async (req, res) => {
+    const user = await db.prepare(
         "SELECT id,name,email,role,created_at FROM users WHERE id=?"
     ).get(req.user.id);
 
@@ -250,7 +416,7 @@ app.get("/api/me", authenticateToken, (req, res) => {
 });
 
 // SAVE QUIZ SCORE
-app.post("/api/quiz-score", authenticateToken, (req, res) => {
+app.post("/api/quiz-score", authenticateToken, async (req, res) => {
     const { score, total } = req.body;
 
     if (
@@ -266,7 +432,7 @@ app.post("/api/quiz-score", authenticateToken, (req, res) => {
         });
     }
 
-    db.prepare(
+    await db.prepare(
         "INSERT INTO quiz_scores (user_id,score,total) VALUES (?,?,?)"
     ).run(req.user.id, score, total);
 
@@ -274,8 +440,8 @@ app.post("/api/quiz-score", authenticateToken, (req, res) => {
 });
 
 // QUIZ HISTORY
-app.get("/api/quiz-history", authenticateToken, (req, res) => {
-    const history = db.prepare(
+app.get("/api/quiz-history", authenticateToken, async (req, res) => {
+    const history = await db.prepare(
         "SELECT score,total,created_at FROM quiz_scores WHERE user_id=? ORDER BY id DESC LIMIT 100"
     ).all(req.user.id);
 
@@ -283,15 +449,15 @@ app.get("/api/quiz-history", authenticateToken, (req, res) => {
 });
 
 // USER DASHBOARD
-app.get("/api/dashboard", authenticateToken, (req, res) => {
-    const scores = db.prepare(`
+app.get("/api/dashboard", authenticateToken, async (req, res) => {
+    const scores = await db.prepare(`
         SELECT COUNT(*) AS quizzes,
         COALESCE(MAX(score*100.0/total),0) AS best,
         COALESCE(AVG(score*100.0/total),0) AS average
         FROM quiz_scores WHERE user_id=?
     `).get(req.user.id);
 
-    const checks = db.prepare(
+    const checks = await db.prepare(
         "SELECT COUNT(*) AS total FROM scam_checks WHERE user_id=?"
     ).get(req.user.id);
 
@@ -342,11 +508,27 @@ function analyzeMessage(message) {
     };
 }
 
+// Try the configured model first, then a backup model if it is overloaded or unavailable
+const GEMINI_MODELS = [GEMINI_MODEL, "gemini-flash-lite-latest", "gemini-2.5-flash-lite"].filter((m, i, a) => m && a.indexOf(m) === i);
+
 async function analyzeMessageWithGemini(message) {
+    let lastError;
+    for (const model of GEMINI_MODELS) {
+        try {
+            return await analyzeWithModel(message, model);
+        } catch (error) {
+            lastError = error;
+            console.error(`Gemini model ${model} failed:`, error.message);
+        }
+    }
+    throw lastError;
+}
+
+async function analyzeWithModel(message, model) {
     let response;
     try {
         response = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`,
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
             {
                 method: "POST",
                 headers: {
@@ -381,7 +563,7 @@ async function analyzeMessageWithGemini(message) {
                         maxOutputTokens: 512
                     }
                 }),
-                signal: AbortSignal.timeout(20000)
+                signal: AbortSignal.timeout(6000)
             }
         );
     } catch (error) {
@@ -469,11 +651,13 @@ app.post("/api/check-scam", authenticateToken, async (req, res) => {
             ? await analyzeMessageWithGemini(message)
             : analyzeMessage(message);
     } catch (error) {
-        console.error("Scam analysis failed:", error.message);
-        return res.status(502).json({ error: error.message });
+        // Gemini failed or timed out: fall back to the built-in checker so the user still gets a result
+        console.error("Gemini analysis failed, using rule-based fallback:", error.message);
+        analysis = analyzeMessage(message);
+        analysis.analysisMode = "Rule-based (AI temporarily unavailable)";
     }
 
-    db.prepare(
+    await db.prepare(
         "INSERT INTO scam_checks (user_id,message,result) VALUES (?,?,?)"
     ).run(req.user.id, message, analysis.result);
 
@@ -481,8 +665,8 @@ app.post("/api/check-scam", authenticateToken, async (req, res) => {
 });
 
 // SCAM CHECK HISTORY
-app.get("/api/scam-history", authenticateToken, (req, res) => {
-    const history = db.prepare(
+app.get("/api/scam-history", authenticateToken, async (req, res) => {
+    const history = await db.prepare(
         "SELECT result,created_at FROM scam_checks WHERE user_id=? ORDER BY id DESC LIMIT 50"
     ).all(req.user.id);
 
@@ -494,38 +678,64 @@ app.get("/api/scam-history", authenticateToken, (req, res) => {
 // ===============================
 
 // ADMIN OVERVIEW
-app.get("/api/admin/stats", authenticateAdmin, (req, res) => {
-    const totalUsers = db.prepare(
+app.get("/api/admin/stats", authenticateAdmin, async (req, res) => {
+    const totalUsers = (await db.prepare(
         "SELECT COUNT(*) AS total FROM users"
-    ).get().total;
+    ).get()).total;
 
-    const totalQuizzes = db.prepare(
+    const totalQuizzes = (await db.prepare(
         "SELECT COUNT(*) AS total FROM quiz_scores"
-    ).get().total;
+    ).get()).total;
 
-    const totalChecks = db.prepare(
+    const totalChecks = (await db.prepare(
         "SELECT COUNT(*) AS total FROM scam_checks"
-    ).get().total;
+    ).get()).total;
 
-    const highRisk = db.prepare(
+    const highRisk = (await db.prepare(
         "SELECT COUNT(*) AS total FROM scam_checks WHERE result='High Risk'"
-    ).get().total;
+    ).get()).total;
 
-    const suspicious = db.prepare(
+    const suspicious = (await db.prepare(
         "SELECT COUNT(*) AS total FROM scam_checks WHERE result='Suspicious'"
-    ).get().total;
+    ).get()).total;
 
-    const quizAverage = db.prepare(`
+    const quizAverage = (await db.prepare(`
         SELECT COALESCE(AVG(score*100.0/total),0) AS average
         FROM quiz_scores
-    `).get().average;
+    `).get()).average;
 
-    const usersToday = db.prepare(`
+    const usersToday = (await db.prepare(`
         SELECT COUNT(*) AS total FROM users
         WHERE date(created_at)=date('now')
-    `).get().total;
+    `).get()).total;
+
+    const totalVisits = (await db.prepare(
+        "SELECT COUNT(*) AS total FROM site_visits"
+    ).get()).total;
+
+    const uniqueVisitors = (await db.prepare(
+        "SELECT COUNT(DISTINCT visitor_id) AS total FROM site_visits"
+    ).get()).total;
+
+    const visitsToday = (await db.prepare(
+        "SELECT COUNT(*) AS total FROM site_visits WHERE date(created_at)=date('now')"
+    ).get()).total;
+
+    const totalComplaints = (await db.prepare(
+        "SELECT COUNT(*) AS total FROM complaints"
+    ).get()).total;
+
+    const openComplaints = (await db.prepare(
+        "SELECT COUNT(*) AS total FROM complaints WHERE status='open'"
+    ).get()).total;
 
     res.json({
+        totalComplaints,
+        openComplaints,
+        resolvedComplaints: totalComplaints - openComplaints,
+        totalVisits,
+        uniqueVisitors,
+        visitsToday,
         totalUsers,
         totalQuizzes,
         totalChecks,
@@ -537,8 +747,8 @@ app.get("/api/admin/stats", authenticateAdmin, (req, res) => {
 });
 
 // ADMIN USER LIST
-app.get("/api/admin/users", authenticateAdmin, (req, res) => {
-    const users = db.prepare(`
+app.get("/api/admin/users", authenticateAdmin, async (req, res) => {
+    const users = await db.prepare(`
         SELECT
             u.id,
             u.name,
@@ -556,8 +766,8 @@ app.get("/api/admin/users", authenticateAdmin, (req, res) => {
 });
 
 // ADMIN QUIZ ANALYTICS
-app.get("/api/admin/quiz-analytics", authenticateAdmin, (req, res) => {
-    const quizStats = db.prepare(`
+app.get("/api/admin/quiz-analytics", authenticateAdmin, async (req, res) => {
+    const quizStats = await db.prepare(`
         SELECT
             COUNT(*) AS attempts,
             COALESCE(AVG(score*100.0/total),0) AS average,
@@ -565,7 +775,7 @@ app.get("/api/admin/quiz-analytics", authenticateAdmin, (req, res) => {
         FROM quiz_scores
     `).get();
 
-    const scoreDistribution = db.prepare(`
+    const scoreDistribution = await db.prepare(`
         SELECT
             CASE
                 WHEN score*100.0/total < 40 THEN '0-39%'
@@ -587,14 +797,14 @@ app.get("/api/admin/quiz-analytics", authenticateAdmin, (req, res) => {
 });
 
 // ADMIN SCAM ANALYTICS
-app.get("/api/admin/scam-analytics", authenticateAdmin, (req, res) => {
-    const categories = db.prepare(`
+app.get("/api/admin/scam-analytics", authenticateAdmin, async (req, res) => {
+    const categories = await db.prepare(`
         SELECT result, COUNT(*) AS count
         FROM scam_checks
         GROUP BY result
     `).all();
 
-    const recent = db.prepare(`
+    const recent = await db.prepare(`
         SELECT
             s.id,
             s.result,
@@ -611,8 +821,8 @@ app.get("/api/admin/scam-analytics", authenticateAdmin, (req, res) => {
 });
 
 // ADMIN RECENT ACTIVITY
-app.get("/api/admin/activity", authenticateAdmin, (req, res) => {
-    const activity = db.prepare(`
+app.get("/api/admin/activity", authenticateAdmin, async (req, res) => {
+    const activity = await db.prepare(`
         SELECT
             'quiz' AS type,
             q.created_at AS date,
@@ -642,6 +852,10 @@ app.get("/api/admin/activity", authenticateAdmin, (req, res) => {
     res.json(activity);
 });
 
-app.listen(PORT, () => {
-    console.log(`CyberSafe server running at http://localhost:${PORT}`);
-});
+if (!process.env.VERCEL) {
+    app.listen(PORT, () => {
+        console.log(`CyberSafe server running at http://localhost:${PORT}`);
+    });
+}
+
+module.exports = app;
