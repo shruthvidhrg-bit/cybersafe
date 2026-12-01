@@ -2,14 +2,12 @@
   "version": 2,
   "builds": [
     {
-      "src": "server.js",
+      "src": "server/index.js",
       "use": "@vercel/node",
       "config": {
         "includeFiles": [
-          "index.html",
-          "login.html",
-          "admin.html",
-          "Cyber-Safe.png"
+          "public/*",
+          "public/assets/*"
         ],
         "maxDuration": 30
       }
@@ -18,7 +16,7 @@
   "routes": [
     {
       "src": "/(.*)",
-      "dest": "server.js"
+      "dest": "server/index.js"
     }
   ],
   "regions": [

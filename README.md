@@ -29,13 +29,19 @@
 ## Project structure
 
 ```
-index.html      Landing page (learn, tips, checker, quiz, dashboard, help)
-login.html      Login and signup page
-admin.html      Admin dashboard (complaints, stats)
-server.js       Express API and database setup
-vercel.json     Vercel deployment configuration
-www/            Web assets for the Capacitor Android app
-android/        Capacitor Android project
+cybersafe/
+├── public/                 Frontend (served as static files)
+│   ├── index.html          Landing page: learn, tips, scam checker, quiz, dashboard, help
+│   ├── login.html          Login and signup page
+│   ├── admin.html          Admin dashboard (complaints, stats)
+│   └── assets/             Images (logo)
+├── server/
+│   └── index.js            Express API, auth, database setup
+├── android/                Capacitor Android project
+├── capacitor.config.json   Capacitor config (web assets come from public/)
+├── vercel.json             Vercel deployment configuration
+├── package.json
+└── README.md
 ```
 
 ## Getting started
@@ -142,7 +148,7 @@ Protected endpoints need the `Authorization: Bearer <token>` header returned by 
 
 ## Android
 
-The Capacitor Android project lives in `android/` and uses `www/` as its web asset directory. After changing the frontend, copy the updated files into `www/` before syncing or building the Android app.
+The Capacitor Android project lives in `android/` and uses `public/` as its web asset directory. After changing the frontend, run `npx cap sync android` to copy the updated files into the Android app.
 
 ## Reporting cyber fraud (India)
 

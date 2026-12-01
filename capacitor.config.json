@@ -1,5 +1,5 @@
 {
   "appId": "com.cybersafe.app",
   "appName": "CyberSafe",
-  "webDir": "www"
+  "webDir": "public"
 }

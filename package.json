@@ -2,15 +2,14 @@
   "name": "cybersafe",
   "version": "1.0.0",
   "description": "CyberSafe cyber safety awareness platform",
-  "main": "server.js",
+  "main": "server/index.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server/index.js"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
     "@capacitor/cli": "^8.6.3",
     "@capacitor/core": "^8.6.3",
-    "@capacitor/ios": "^8.6.3",
     "@libsql/client": "^0.18.0",
     "bcryptjs": "^3.0.2",
     "cors": "^2.8.5",

@@ -1,13 +1,12 @@
 
-require("dotenv").config();
+const path = require("path");
+require("dotenv").config({ path: path.join(__dirname, "..", ".env") });
 
 const express = require("express");
 const cors = require("cors");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { createClient } = require("@libsql/client");
-const path = require("path");
-
 const app = express();
 const PORT = process.env.PORT || 3000;
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
@@ -157,9 +156,8 @@ app.use(async (req, res, next) => {
     try { await ready(); next(); } catch { res.status(503).json({ error: "Database unavailable." }); }
 });
 app.use(express.json({ limit: "20kb" }));
-for (const file of ["login.html", "admin.html", "index.html", "Cyber-Safe.png"]) {
-    app.get("/" + file, (req, res) => res.sendFile(path.join(__dirname, file)));
-}
+const PUBLIC_DIR = path.join(__dirname, "..", "public");
+app.use(express.static(PUBLIC_DIR));
 
 async function authenticateToken(req, res, next) {
     const auth = req.headers.authorization;
@@ -205,7 +203,7 @@ function authenticateAdmin(req, res, next) {
 }
 
 app.get("/", async (req, res) => {
-    res.sendFile(path.join(__dirname, "index.html"));
+    res.sendFile(path.join(PUBLIC_DIR, "index.html"));
 });
 
 // VISITOR TRACKING (public; the page sends one ping per browser session)
