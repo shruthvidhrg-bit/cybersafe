@@ -282,9 +282,9 @@ nav{gap:10px}
 
         <div class="card">
             <textarea id="scamMessage" placeholder="Paste a suspicious SMS, email or message here..."></textarea>
-            <button class="primary" onclick="checkScam()">Analyze Message</button>
+            <button class="primary" id="checkScamButton" onclick="checkScam()">Analyze Message</button>
             <div id="scamResult"></div>
-            <p class="small">This checker uses rule-based analysis. It cannot guarantee that a message is safe or fraudulent.</p>
+            <p class="small">With a Gemini API key, analysis uses Google Gemini; otherwise it uses local keyword checks. Gemini sends the message text to Google, and free-tier content may be used to improve Google products. Do not submit passwords, OTPs, or sensitive personal information. Results can be wrong.</p>
         </div>
     </div>
 </section>
@@ -527,6 +527,8 @@ async function checkScam(){
     }
 
     resultBox.innerHTML='<div class="result">Analyzing message...</div>';
+    const analyzeButton=document.getElementById("checkScamButton");
+    analyzeButton.disabled=true;
 
     try{
         const data=await api("/api/check-scam",{method:"POST",body:JSON.stringify({message})});
@@ -542,8 +544,11 @@ async function checkScam(){
         resultBox.innerHTML=`
             <div class="result ${className}">
                 <h3>${escapeHTML(data.result)}</h3>
+                <p class="small"><b>Analysis mode:</b> ${escapeHTML(data.analysisMode)}</p>
                 <p><b>Warning signs:</b></p>
                 <ul>${findings}</ul>
+                ${data.explanation?`<p>${escapeHTML(data.explanation)}</p>`:""}
+                ${data.advice?`<p><b>Suggested next step:</b> ${escapeHTML(data.advice)}</p>`:""}
                 <p>${escapeHTML(data.disclaimer)}</p>
             </div>`;
 
@@ -551,6 +556,8 @@ async function checkScam(){
         if(user&&user.role==="admin")loadAdminPanel();
     }catch(error){
         resultBox.innerHTML=`<div class="result">${escapeHTML(error.message)}</div>`;
+    }finally{
+        analyzeButton.disabled=false;
     }
 }
 

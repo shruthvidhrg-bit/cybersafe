@@ -1,6 +1,6 @@
 # CyberSafe
 
-CyberSafe is a cyber-safety awareness app with a quiz, rule-based scam checker, user dashboard, and admin analytics.
+CyberSafe is a cyber-safety awareness app with a quiz, Gemini-assisted scam checker, user dashboard, and admin analytics.
 
 ## Run locally
 
@@ -17,6 +17,7 @@ Requirements: Node.js 22 or later and npm.
    ```env
    JWT_SECRET=replace-with-a-long-random-secret
    ADMIN_EMAIL=admin@example.com
+   GEMINI_API_KEY=your-google-ai-studio-api-key
    ```
 
    Generate a secret locally with:
@@ -26,6 +27,8 @@ Requirements: Node.js 22 or later and npm.
    ```
 
    Use the generated value for `JWT_SECRET`. Set `ADMIN_EMAIL` to the email address that should receive admin access. Leave it empty to disable admin access.
+
+   Get a Gemini API key from [Google AI Studio](https://aistudio.google.com/api-keys). The app uses `gemini-3.1-flash-lite` by default; quotas and model availability can change. Set `GEMINI_MODEL` in `.env` to another model available to your API key if needed. Keep the key in `.env` only; never put it in frontend code or commit it. Restart the server after changing `.env`.
 
 3. Start the server:
 
@@ -46,6 +49,10 @@ There are no hard-coded demo usernames or passwords. Create accounts through **L
 - Log in using the email and password chosen during signup. The app saves the login token in the browser's local storage; use **Logout** to clear it.
 
 Do not use a real user's password for a demo. Keep `.env`, passwords, tokens, and the local database out of Git. The project `.gitignore` excludes these local files.
+
+## Scam checker and Gemini
+
+When `GEMINI_API_KEY` is configured, scam checks send the submitted message to Google's Gemini API for contextual risk classification, evidence, and suggested next steps. Without a key, the app uses its local keyword-based checker. The result labels which mode was used. Gemini free-tier limits apply, and Google may use free-tier submitted content to improve its products; do not submit passwords, OTPs, or other sensitive information. AI output is not proof that a message is safe or fraudulent.
 
 ## API
 
